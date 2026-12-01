@@ -133,7 +133,7 @@ async def test_task_with_evaluation(db_session: AsyncSession, test_team, manager
     # Создаём оценку для задачи
     evaluation = TaskRate(
         task_id=task.id,
-        rate=RateEnum.GOOD,  # или просто 3, если RateEnum — это int
+        rate=RateEnum.GOOD,
         rater=manager_user.id
     )
     db_session.add(evaluation)
@@ -179,7 +179,7 @@ class TestCreateEvaluation:
             f"/api/v1/teams/{test_team.id}/tasks/{task_without_evaluation.id}/evaluation",
             json={
                 "task_id": str(task_without_evaluation.id),
-                "rate": 4  # RateEnum: 0-5
+                "rate": 'good'  # RateEnum: 0-5
             },
             headers={"Authorization": f"Bearer {manager_token}"}
         )
@@ -187,7 +187,7 @@ class TestCreateEvaluation:
         assert response.status_code == 200
         data = response.json()
         assert "id" in data
-        assert data["rate"] == 4
+        assert data["rate"] == 'good'
         assert str(data["author"]) == str(manager_user.id)
         assert "display_text" in data
     
@@ -367,14 +367,14 @@ class TestUpdateEvaluation:
         response = await client.patch(
             f"/api/v1/teams/{test_team.id}/tasks/{task.id}/evaluation/{evaluation.id}",
             json={
-                "rate": 5  # Меняем на максимальную оценку
+                "rate": "perfect"  # Меняем на максимальную оценку
             },
             headers={"Authorization": f"Bearer {manager_token}"}
         )
         
         assert response.status_code == 200
         data = response.json()
-        assert data["rate"] == 5
+        assert data["rate"] == "perfect"
         assert str(data["id"]) == str(evaluation.id)
     
     @pytest.mark.asyncio
@@ -391,7 +391,7 @@ class TestUpdateEvaluation:
         response = await client.patch(
             f"/api/v1/teams/{test_team.id}/tasks/{task.id}/evaluation/{evaluation.id}",
             json={
-                "rate": 1
+                "rate": "bad"
             },
             headers={"Authorization": f"Bearer {member_token}"}
         )

@@ -97,6 +97,8 @@ def repos():
         meeting_repo.get_participants_count = AsyncMock(return_value=0)
         meeting_repo.add_participant = AsyncMock()
         meeting_repo.remove_participant = AsyncMock(return_value=True)
+        meeting_repo.get_all_meetings_from_to = AsyncMock(return_value=())
+        meeting_repo.get_all_meetings_for_user = AsyncMock(return_value=())
 
         team_repo = team_cls.return_value
         team_repo.belongs_to_team = AsyncMock(return_value=True)

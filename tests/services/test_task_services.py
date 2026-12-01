@@ -141,30 +141,8 @@ class TestCreateTask:
 
         assert result is new_task
         repos.task.create.assert_awaited_once_with(new_task)
-        repos.evaluation.create.assert_awaited_once()
         session.commit.assert_awaited_once()
 
-    @pytest.mark.asyncio
-    async def test_create_task_creates_unrated_evaluation(self, service, repos):
-        """При создании задачи автоматически создаётся оценка UNRATED."""
-        manager = make_user(role=RoleEnum.MANAGER)
-        assignee = make_user(role=RoleEnum.MEMBER)
-        team = make_team()
-        data = make_create_task_schema(assignee_id=assignee.id)
-
-        repos.user.get_by_id.return_value = assignee
-
-        with patch(f"{SERVICE_MODULE}.Task") as task_cls, \
-             patch(f"{SERVICE_MODULE}.TaskRate") as rate_cls:
-            task_cls.return_value = make_task()
-            rate_cls.return_value = SimpleNamespace()
-
-            await service.create_task(data, team, manager)
-
-        # Проверяем, что TaskRate создан с rate=UNRATED
-        call_kwargs = rate_cls.call_args.kwargs
-        assert call_kwargs["rate"] == RateEnum.UNRATED
-        assert call_kwargs["user"] is assignee
 
     @pytest.mark.asyncio
     async def test_create_task_user_not_in_team(self, service, repos, session):

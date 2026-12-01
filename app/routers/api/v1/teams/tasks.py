@@ -47,12 +47,17 @@ async def create_task(
 
     await task.awaitable_attrs.rate
 
-    evaluation_schema = ResponseEvaluationSchema(
-        id=task.rate.id,
-        rate=task.rate.rate,
-        author=task.rate.rater,
-        display_text=task.rate.rate.name
-    )
+    if task.rate is not None:
+
+        evaluation_schema = ResponseEvaluationSchema(
+            id=task.rate.id,
+            rate=task.rate.rate,
+            author=task.rate.rater,
+            display_text=task.rate.rate.name
+        )
+    else:
+        evaluation_schema = None
+        
     return ResponseTaskSchema(
         id=task.id,
         title=task.title,

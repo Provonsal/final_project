@@ -121,7 +121,7 @@ async def test_task(db_session: AsyncSession, test_team, manager_user, member_us
     # Создаём оценку для задачи
     evaluation = TaskRate(
         task_id=task.id,
-        rate=RateEnum.UNRATED,
+        rate=RateEnum.BAD,
         rater=manager_user.id
     )
     db_session.add(evaluation)
@@ -151,7 +151,7 @@ async def test_processing_task(db_session: AsyncSession, test_team, manager_user
     # Создаём оценку для задачи
     evaluation = TaskRate(
         task_id=task.id,
-        rate=RateEnum.UNRATED,
+        rate=RateEnum.BAD,
         rater=manager_user.id
     )
     db_session.add(evaluation)
@@ -201,7 +201,7 @@ class TestCreateTask:
                 "description": "Task description",
                 "assignee": str(member_user.id),
                 "due_date": due_date,
-                "status": 1
+                "status": 'open'
             },
             headers={"Authorization": f"Bearer {manager_token}"}
         )
@@ -337,14 +337,14 @@ class TestUpdateTask:
         response = await client.patch(
             f"/api/v1/teams/{test_team.id}/tasks/{test_task.id}",
             json={
-                "status": 2  # IN_PROGRESS
+                "status": TaskStatusEnum.IN_PROGRESS.value  # IN_PROGRESS
             },
             headers={"Authorization": f"Bearer {manager_token}"}
         )
         
         assert response.status_code == 200
         data = response.json()
-        assert data["status"] == 2
+        assert data["status"] == TaskStatusEnum.IN_PROGRESS.value
     
     @pytest.mark.asyncio
     async def test_update_task_as_member_forbidden(self, client: AsyncClient, member_token, test_team, test_task):
@@ -373,7 +373,7 @@ class TestStartTask:
         
         assert response.status_code == 200
         data = response.json()
-        assert data["status"] == 2  # IN_PROGRESS
+        assert data["status"] == TaskStatusEnum.IN_PROGRESS.value  # IN_PROGRESS
 
 
 class TestEndTask:
@@ -389,7 +389,7 @@ class TestEndTask:
         
         assert response.status_code == 200
         data = response.json()
-        assert data["status"] == 3  # DONE
+        assert data["status"] == TaskStatusEnum.DONE.value  # DONE
 
 
 class TestDeleteTask:

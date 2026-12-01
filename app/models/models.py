@@ -314,7 +314,7 @@ class TaskRate(BaseModel):
     
     __tablename__ = 'task_rates'
 
-    rate: Mapped[RateEnum] = mapped_column(Enum(RateEnum, name="task_rate_readable_enum", length=20, native_enum=True), default=RateEnum.UNRATED)
+    rate: Mapped[RateEnum] = mapped_column(Enum(RateEnum, name="task_rate_readable_enum", length=20, native_enum=True), default=None)
     rater: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True),
         ForeignKey('users.id', ondelete="CASCADE"),   # ← добавить
@@ -324,6 +324,7 @@ class TaskRate(BaseModel):
         UUID(as_uuid=True),
         ForeignKey('tasks.id', ondelete="CASCADE"),   # ← добавить
         nullable=False,
+        unique=True
     )
 
     user: Mapped["User"] = relationship(back_populates="rates")

@@ -12,6 +12,7 @@ from app.repositories.crud_protocol import BaseRepo
 from app.models import User
 from sqlalchemy.ext.asyncio import AsyncSession
 from app.models.models import MeetingInviteCode
+from sqlalchemy.orm import selectinload
 
 
 class MeetingRepo(BaseRepo[Meeting]):
@@ -154,4 +155,6 @@ class MeetingRepo(BaseRepo[Meeting]):
             return True
         return False
 
-    
+    async def get_all_meetings_for_user(self, user: User):
+        stmt = select(MeetingUser).options(selectinload(MeetingUser.meet)).where(MeetingUser.user_id == user.id)
+        return (await self.session.execute(stmt)).scalars()
