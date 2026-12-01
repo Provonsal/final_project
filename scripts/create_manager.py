@@ -26,10 +26,6 @@ from app.models import RoleEnum, User, UserCredentials
 from app.database import async_session_maker
 
 
-def hash_password(password: str, salt: bytes) -> bytes:
-    return hashlib.sha256(salt + password.encode("utf-8")).digest()
-
-
 async def create_manager(email: str, name: str, password: str) -> int:
     pdw_manager = get_pwd_manager()
     salt = pdw_manager.generate_salt()
