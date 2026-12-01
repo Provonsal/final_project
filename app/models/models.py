@@ -89,7 +89,7 @@ class User(BaseModel):
     )
 
 
-class UserCredentials(BaseModel):
+class UserCredentials(Base):
     """
     UserCredentials model representing the credentials of a user.
     

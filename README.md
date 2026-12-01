@@ -162,7 +162,14 @@ TOKEN_ALGORITHM="HS256"
 ALGORITHM="sha256"  
 SALT_SIZE=16        
 HASH_SIZE=32        
-ITERATIONS=600000  
+ITERATIONS=600000 
+# Желательно указать:
+SEED_MANAGER1_EMAIL="manager1@example.com"
+SEED_MANAGER2_EMAIL="manager2@example.com"
+SEED_MANAGER3_EMAIL="manager3@example.com"
+SEED_MANAGER1_PASSWORD="ManagerPass1!"
+SEED_MANAGER2_PASSWORD="ManagerPass2!"
+SEED_MANAGER3_PASSWORD="ManagerPass3!"
 ```
 
 **3. Запустите стек:**
