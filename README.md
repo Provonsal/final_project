@@ -185,6 +185,38 @@ docker compose up -d
 
 - Healthcheck: http://localhost:8000/health
 
+## Seed скрипт для создания менеджеров
+
+Если необходимы еще менеджеры, то их можно создать при помощи скрипта-seed'а. 
+
+>**Помните, что по умолчанию в бд уже есть 3 заготовленных менеджера!**
+>**Надеюсь вы указали в .env их данные и не оставили, то что вписывается им по умолчанию, так как это не безопасно!**
+
+Пример для Linux-like:
+```bash
+python3 -m scripts.create_manager manager4@example.com --name "Manager four"
+```
+
+Пример для Windows:
+```bash
+py -m scripts.create_manager manager4@example.com --name "Manager four"
+```
+
+После, следуйте тому что вас просит сделать скрипт.
+
+
+Чтобы получить помощь по скрипту напишите:
+
+
+Linux-like:
+```bash
+python3 -m scripts.create_manager --help
+```
+
+Windows:
+```bash
+py -m scripts.create_manager --help
+```
 
 ## Миграции
 
@@ -202,25 +234,34 @@ docker compose run --rm backend alembic upgrade head
 
 ```
 final_project/
-├── app/                    # код приложения
-│   ├── models/             # SQLAlchemy-модели
-│   ├── schemas/            # Pydantic-схемы
-│   ├── repositories/       # слой работы с БД
-│   ├── services/           # бизнес-логика
-│   ├── routers/            # FastAPI-роуты
-│   ├── dependencies.py     # DI-зависимости
-│   ├── database/           # настройка движка и сессии
-│   ├── error_handlers/     # глобальные обработчики исключений
-│   └── main.py             # точка входа
-├── utils/                  # общие утилиты (PWDManager и др.)
-├── alembic/                # миграции
-├── alembic.ini
-├── docs/                   # Sphinx-документация
-├── Dockerfile
-├── docker-compose.yml
-├── docker-compose.prod.yml
-├── .env.example
-└── requirements.txt
+├───alembic                 # Папка с алембиком
+│   ├───versions            # Миграции
+├───app                     # код приложения
+│   ├───database            # База данных
+│   ├───exc                 # Кастомные ошибки и обработчики ошибок
+│   ├───models              # Модели sqlalchemy
+│   ├───repositories        # Репозитории на которые полагаются сервисы
+│   ├───routers             # FastAPI-роуты
+│   ├───schemas             # Pydantic-схемы
+│   ├───services            # Сервисы на которые полагаются руты
+│   ├───static              # Статик файлы для вьюшек
+│   ├───templates           # Шаблоны для вьюшек
+│   ├───views               # Вьюшки
+│   ├───dependencies.py     # DI-зависимости
+│   └── main.py             # Точка входа
+├───docs                    # Документация sphinx
+│   ├───source              # Конфигурация документации
+│   ├───_static
+│   └───_templates
+├───scripts                 # Скрипты
+├───tests                   # Тесты
+│   ├───services            # Тесты сервисов
+├───utils                   # Утилиты-инструменты
+├───Dockerfile
+├───docker-compose.yml
+├───docker-compose.prod.yml
+├───.env.example
+└───requirements.txt
 ```
 
 ## 📚 Документация
@@ -240,8 +281,7 @@ docker pull ghcr.io/provonsal/final_project:latest
 
 ## 📄 Лицензия
 
-Проект распространяется под лицензией MIT — см. файл LICENSE,
-если он добавлен в репозиторий.
+Проект распространяется под лицензией MIT — см. файл LICENSE.
 
 <div align="center">
 
