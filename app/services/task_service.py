@@ -49,10 +49,10 @@ class TaskService:
 
         Поведение:
             Задача создается с указанным assignee в качестве исполнителя.
-            Для задачи создается оценка TaskRate со значением RateEnum.UNRATED.
+            Для задачи НЕ создается оценка TaskRate автоматически.
 
         Побочные эффекты:
-            Создает задачу, создает запись оценки и выполняет commit сессии.
+            Создает задачу, и НЕ создает запись оценки и выполняет commit сессии.
         """
 
         if not await self.team_repo.belongs_to_team(team.id, user.id):
@@ -76,14 +76,6 @@ class TaskService:
         )
 
         await self.task_repo.create(new_task)
-
-        unrated_rate = TaskRate(
-            user=assignee_user,
-            task=new_task,
-            rate=RateEnum.UNRATED
-        )
-
-        await self.evaluation_repo.create(unrated_rate)
 
         await self.session.commit()
 
@@ -157,6 +149,25 @@ class TaskService:
             raise AuthorizationError(message="You are not allowed to do that.")
 
         return task
+
+    async def validate_status(self, data: UpdateTask, task: Task):
+        if data.status is not None:
+            match task.status:
+                case TaskStatusEnum.OPEN:
+                    if data.status == TaskStatusEnum.IN_PROGRESS:
+                        return True
+                    else:
+                        return False
+                case TaskStatusEnum.IN_PROGRESS:
+                    if data.status == TaskStatusEnum.DONE:
+                        return True
+                    else:
+                        return False
+                case TaskStatusEnum.DONE:
+                    return False
+        else:
+            return True
+
     
     async def update_task(self, data: UpdateTask, task: Task, user: User, team: Team):
         """
@@ -196,6 +207,10 @@ class TaskService:
 
         if user.role != RoleEnum.MANAGER:
             raise AuthorizationError(message="You are not allowed to do that.")
+
+        if not await self.validate_status(data, task):
+            raise BusinessRuleError(message="You can not change status like that.")
+
 
         if not changes:
             return task  # нечего менять
@@ -255,7 +270,14 @@ class TaskService:
         if user.role != RoleEnum.MEMBER:
             raise AuthorizationError(message="You are not allowed to do that.")
 
-        if task.status != TaskStatusEnum.OPEN:
+        update_data = UpdateTask(
+            title=None, 
+            description=None, 
+            due_date=None, 
+            status=TaskStatusEnum.IN_PROGRESS
+            )
+
+        if not await self.validate_status(update_data, task):
             raise BusinessRuleError(message="Task is not ready to start or already started.")
 
         task = await self.task_repo.start_task(task.id)
@@ -272,7 +294,14 @@ class TaskService:
         if user.role != RoleEnum.MEMBER:
             raise AuthorizationError(message="You are not allowed to do that.")
 
-        if task.status != TaskStatusEnum.IN_PROGRESS:
+        update_data = UpdateTask(
+            title=None, 
+            description=None, 
+            due_date=None, 
+            status=TaskStatusEnum.DONE
+            )
+
+        if not await self.validate_status(update_data, task):
             raise BusinessRuleError(message="Task is not in progress to end it")
 
         task = await self.task_repo.end_task(task.id)

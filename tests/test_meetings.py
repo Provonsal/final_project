@@ -2,7 +2,7 @@ import pytest
 import pytest_asyncio
 from httpx import AsyncClient
 from sqlalchemy.ext.asyncio import AsyncSession
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta, timezone
 
 from app.models.models import MeetingInviteCode, MeetingUser, User, UserCredentials, Team, TeamUser, Meeting
 from app.models.RoleEnum import RoleEnum
@@ -223,6 +223,204 @@ class TestCreateMeeting:
         )
         assert response.status_code == 401
 
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize(
+        argnames=["date_start", "date_end"],
+        argvalues=[
+            [datetime(3000, 12, 1, 17, 00, tzinfo=UTC)-timedelta(minutes=10), datetime(3000, 12, 1, 18, 00, tzinfo=UTC)],
+            [datetime(3000, 12, 1, 17, 00, tzinfo=UTC), datetime(3000, 12, 1, 18, 00, tzinfo=UTC)+timedelta(minutes=10)],
+            [datetime(3000, 12, 1, 17, 00, tzinfo=UTC)-timedelta(minutes=10), datetime(3000, 12, 1, 18, 00, tzinfo=UTC)+timedelta(minutes=10)],
+        ]
+    )
+    async def test_join_overlapping_meeting(self, client: AsyncClient, manager_token, test_team, member_token, date_start, date_end):
+        
+        starts_at = (datetime(3000, 12, 1, 16, 00, tzinfo=UTC))
+        ends_at = (datetime(3000, 12, 1, 17, 00, tzinfo=UTC))
+        
+        response1 = await client.post(
+            f"/api/v1/teams/{test_team.id}/meetings",
+            json={
+                "starts_at": starts_at.isoformat(),
+                "ends_at": ends_at.isoformat(),
+                "max_members": 15
+            },
+            headers={"Authorization": f"Bearer {manager_token}"}
+        )
+
+        data1 = response1.json()
+        assert response1.status_code == 200
+        assert "id" in data1.keys()
+
+        response2 = await client.post(
+            f"/api/v1/teams/{test_team.id}/meetings",
+            json={
+                "starts_at": (starts_at + timedelta(hours=2)).isoformat(),
+                "ends_at": (ends_at + timedelta(hours=2)).isoformat(),
+                "max_members": 15
+            },
+            headers={"Authorization": f"Bearer {manager_token}"}
+        )
+
+        data2 = response2.json()
+        assert response2.status_code == 200
+        assert "id" in data2.keys()
+
+        response3 = await client.post(
+            f"/api/v1/teams/{test_team.id}/meetings",
+            json={
+                "starts_at": date_start.isoformat(),
+                "ends_at": date_end.isoformat(),
+                "max_members": 15
+            },
+            headers={"Authorization": f"Bearer {manager_token}"}
+        )
+
+        data3 = response3.json()
+        assert response3.status_code == 200
+        assert "id" in data3.keys()
+
+        code_response = await client.get(
+            f"/api/v1/teams/{test_team.id}/meetings/{data1["id"]}/invite_code",
+            headers={"Authorization": f"Bearer {manager_token}"}
+        )
+        
+        invite_code1 = code_response.json()['code']
+
+        code_response = await client.get(
+            f"/api/v1/teams/{test_team.id}/meetings/{data2["id"]}/invite_code",
+            headers={"Authorization": f"Bearer {manager_token}"}
+        )
+        
+        invite_code2 = code_response.json()['code']
+
+        code_response = await client.get(
+            f"/api/v1/teams/{test_team.id}/meetings/{data3["id"]}/invite_code",
+            headers={"Authorization": f"Bearer {manager_token}"}
+        )
+
+        invite_code3 = code_response.json()['code']
+
+        response_join1 = await client.post(
+            f"/api/v1/teams/{test_team.id}/meetings/join",
+            params={"code": invite_code1},
+            headers={"Authorization": f"Bearer {member_token}"}
+        )
+
+        response_join2 = await client.post(
+            f"/api/v1/teams/{test_team.id}/meetings/join",
+            params={"code": invite_code2},
+            headers={"Authorization": f"Bearer {member_token}"}
+        )
+        
+        response_join3 = await client.post(
+            f"/api/v1/teams/{test_team.id}/meetings/join",
+            params={"code": invite_code3},
+            headers={"Authorization": f"Bearer {member_token}"}
+        )
+
+        response_join1_data = response_join1.json()
+        response_join2_data = response_join2.json()
+        response_join3_data = response_join3.json()
+        
+        assert any(map(lambda x: x.status_code == 422, (response_join1, response_join2, response_join3)))
+        #assert any(map(lambda x: "can not" in x.json().get(["error"], None)["message"], (response_join1, response_join2, response_join3)))
+
+
+
+    async def test_join_meeting_squeezed_in_gap(self, client: AsyncClient, manager_token, test_team, member_token):
+
+        starts_at = (datetime(3000, 12, 1, 16, 00, tzinfo=UTC))
+        ends_at = (datetime(3000, 12, 1, 17, 00, tzinfo=UTC))
+        
+        response1 = await client.post(
+            f"/api/v1/teams/{test_team.id}/meetings",
+            json={
+                "starts_at": starts_at.isoformat(),
+                "ends_at": ends_at.isoformat(),
+                "max_members": 15
+            },
+            headers={"Authorization": f"Bearer {manager_token}"}
+        )
+
+        data1 = response1.json()
+        assert response1.status_code == 200
+        assert "id" in data1.keys()
+
+        response2 = await client.post(
+            f"/api/v1/teams/{test_team.id}/meetings",
+            json={
+                "starts_at": (starts_at + timedelta(hours=2)).isoformat(),
+                "ends_at": (ends_at + timedelta(hours=2)).isoformat(),
+                "max_members": 15
+            },
+            headers={"Authorization": f"Bearer {manager_token}"}
+        )
+
+        data2 = response2.json()
+        assert response2.status_code == 200
+        assert "id" in data2.keys()
+
+        response3 = await client.post(
+            f"/api/v1/teams/{test_team.id}/meetings",
+            json={
+                "starts_at": (starts_at + timedelta(hours=1)).isoformat(),
+                "ends_at": (ends_at + timedelta(hours=1)).isoformat(),
+                "max_members": 15
+            },
+            headers={"Authorization": f"Bearer {manager_token}"}
+        )
+
+        data3 = response3.json()
+        assert response3.status_code == 200
+        assert "id" in data3.keys()
+
+        code_response = await client.get(
+            f"/api/v1/teams/{test_team.id}/meetings/{data1["id"]}/invite_code",
+            headers={"Authorization": f"Bearer {manager_token}"}
+        )
+        
+        invite_code1 = code_response.json()['code']
+
+        code_response = await client.get(
+            f"/api/v1/teams/{test_team.id}/meetings/{data2["id"]}/invite_code",
+            headers={"Authorization": f"Bearer {manager_token}"}
+        )
+        
+        invite_code2 = code_response.json()['code']
+
+        code_response = await client.get(
+            f"/api/v1/teams/{test_team.id}/meetings/{data3["id"]}/invite_code",
+            headers={"Authorization": f"Bearer {manager_token}"}
+        )
+
+        invite_code3 = code_response.json()['code']
+        
+        response_join3 = await client.post(
+            f"/api/v1/teams/{test_team.id}/meetings/join",
+            params={"code": invite_code3},
+            headers={"Authorization": f"Bearer {member_token}"}
+        )
+
+        response_join1 = await client.post(
+            f"/api/v1/teams/{test_team.id}/meetings/join",
+            params={"code": invite_code1},
+            headers={"Authorization": f"Bearer {member_token}"}
+        )
+
+        response_join2 = await client.post(
+            f"/api/v1/teams/{test_team.id}/meetings/join",
+            params={"code": invite_code2},
+            headers={"Authorization": f"Bearer {member_token}"}
+        )
+
+        response_join1_data = response_join1.json()
+        response_join2_data = response_join2.json()
+        response_join3_data = response_join3.json()
+        
+        assert response_join3.status_code == 200
+        assert response_join2.status_code == 200
+        assert response_join1.status_code == 200
+        
 
 class TestReadMeetings:
     """Тесты для GET /api/v1/teams/{team_id}/meetings"""

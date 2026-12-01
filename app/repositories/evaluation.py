@@ -1,12 +1,14 @@
 
 
 
+from typing import Sequence
 import uuid
 
 from sqlalchemy import select
 
-from app.models.models import TaskRate
+from app.models.models import Task, TaskRate
 from app.repositories.crud_protocol import BaseRepo
+from sqlalchemy.orm import contains_eager, joinedload, selectinload
 
 
 class EvaluationRepo(BaseRepo[TaskRate]):
@@ -38,3 +40,8 @@ class EvaluationRepo(BaseRepo[TaskRate]):
                 self.model.task_id == task_id
             )
         )).one()
+
+    async def get_evaluations_for_user(self, user_id: uuid.UUID) -> Sequence[TaskRate]:
+        stmt = select(TaskRate).join(TaskRate.task).where(Task.assignee == user_id).options(contains_eager(TaskRate.task))
+        evaluations = (await self.session.execute(stmt)).unique().scalars()
+        return evaluations.all()

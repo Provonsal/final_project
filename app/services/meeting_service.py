@@ -120,6 +120,9 @@ class MeetingService:
         if user.role != RoleEnum.MANAGER:
             raise AuthorizationError(message="You are not allowed to do that.")
 
+        if data.starts_at.tzinfo is None:
+            raise WrongInputError(message="Date must contain tz info")
+        
         if data.starts_at >= data.ends_at:
             raise BusinessRuleError(message="Meeting start time must be before end time.")
 
@@ -278,12 +281,20 @@ class MeetingService:
         code = await self.meeting_invite_code_repo.get_by_code(invite_code)
         meeting = await self.meeting_repo.get_by_id(code.connected_to)
 
+        if meeting.related_team != team.id:
+            raise WrongInputError(message="Meeting does not belong to the specified team.")
         if not code.active: 
             raise BusinessRuleError(message="Invite code not active")
         if not await self.team_repo.belongs_to_team(team.id, user.id):
             raise AuthorizationError(message="You are not allowed to do that.")
         if await self.meeting_repo.belongs_to_meeting(code.connected_to, user.id):
             raise AuthorizationError(message="You are already a participant of this meeting.")
+        
+        for meeting_user in await self.meeting_repo.get_all_meetings_for_user(user):
+            if not (meeting.ends_at <= meeting_user.meet.starts_at  or meeting.starts_at >= meeting_user.meet.ends_at):
+                if user.role != RoleEnum.MANAGER:
+                    raise BusinessRuleError(message="You can not be at two meetings in one time.")
+        
 
         current_participants = await self.meeting_repo.get_participants_count(code.connected_to)
         

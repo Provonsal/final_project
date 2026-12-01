@@ -64,12 +64,17 @@ jobs:
           # Добавляем pytest-cov для сбора покрытия
           pip install pytest pytest-asyncio httpx pytest-cov
 
+      - name: Migrations
+        run: |
+          alembic upgrade head
+
       - name: Run tests with coverage
         run: |
           pytest -v --tb=short \
             --cov=app \
             --cov-report=term-missing \
-            --cov-report=xml
+            --cov-report=xml \
+            --cov-fail-under=80
 
       - name: Upload coverage report
         uses: actions/upload-artifact@v4

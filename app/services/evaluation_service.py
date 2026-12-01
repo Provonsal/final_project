@@ -1,6 +1,6 @@
 
 
-from typing import List
+from typing import Dict, List
 import uuid
 
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -21,7 +21,63 @@ class EvaluationService:
         self.session = session
         self.evaluation_repo = EvaluationRepo(session)
         self.team_repo = TeamRepo(session)
-    
+
+    async def get_evaluations_for_user(self, user: User):
+        """
+        Возвращает все оценки, связанные с пользователем.
+
+        Args:
+            user: Пользователь, для которого нужно получить оценки.
+        Returns:
+            Dict[str, Dict[str, List[Dict[str, str]]]]: Словарь, где ключи - идентификаторы команд, а значения - словари с ключами "rates" и "average".
+                "rates" - список оценок, связанных с задачами пользователя в команде.
+        """
+        evaluations = await self.evaluation_repo.get_evaluations_for_user(user.id)
+        summary = {}
+        evaluation_map = {
+            "fail": 1,
+            "bad": 2,
+            "decent": 3,
+            "good": 4,
+            "perfect": 5
+        }
+
+        evaluation_map_inversed = {
+            1: "fail",
+            2: "bad",
+            3: "decent",
+            4: "good",
+            5: "perfect"
+        }
+
+        # Формируем словарь с командами и их оценками
+        for evaluation in evaluations:
+            summary[str(evaluation.task.team_id)] = {"rates": [], "average": "unknown"}
+
+        # Заполняем оценки для каждой команды
+        for evaluation in evaluations:
+            summary[str(evaluation.task.team_id)]["rates"].append({
+                "task_id": str(evaluation.task_id),
+                "rate": evaluation_map.get(evaluation.rate.value, 0)
+            })
+
+        # Вычисляем среднее значение для каждой команды и преобразуем оценки обратно в строковые значения
+        for team_id, data in summary.items():
+            rates = data["rates"]
+            if rates:
+                average = sum(rate["rate"] for rate in rates) / len(rates)
+                # Преобразуем среднее значение обратно в строковое представление
+                summary[team_id]["average"] = evaluation_map_inversed.get(int(round(average, 2)), "unknown")
+                # Преобразуем числовые оценки обратно в строковые значения
+                for rate in summary[team_id]["rates"]:
+                    rate["rate"] = evaluation_map_inversed.get(rate["rate"], "unknown")
+            else:
+                # Если нет оценок, устанавливаем среднее значение как "unknown"
+                summary[team_id]["average"] = "unknown"
+
+
+        return summary
+
     async def get_evaluation(self, user: User, team: Team, task: Task, evaluation: TaskRate):
         """
         Возвращает оценку после проверки базового доступа.
