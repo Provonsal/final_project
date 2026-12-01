@@ -131,6 +131,66 @@ async def test_task(db_session: AsyncSession, test_team, manager_user, member_us
     return task
 
 @pytest_asyncio.fixture
+async def test_task_in_progress(db_session: AsyncSession, test_team, manager_user, member_user):
+    """Создаём тестовую задачу"""
+    due_date = datetime.now(timezone.utc) + timedelta(days=7)
+    
+    task = Task(
+        title="Test Task",
+        description="Test Description",
+        assignee=member_user.id,
+        due_date=due_date,
+        status=TaskStatusEnum.IN_PROGRESS,
+        team_id=test_team.id
+    )
+    
+    db_session.add(task)
+    await db_session.commit()
+    await db_session.refresh(task)
+    
+    # Создаём оценку для задачи
+    evaluation = TaskRate(
+        task_id=task.id,
+        rate=RateEnum.BAD,
+        rater=manager_user.id
+    )
+    db_session.add(evaluation)
+    await db_session.commit()
+    await db_session.refresh(task)
+    
+    return task
+
+@pytest_asyncio.fixture
+async def test_task_done(db_session: AsyncSession, test_team, manager_user, member_user):
+    """Создаём тестовую задачу"""
+    due_date = datetime.now(timezone.utc) + timedelta(days=7)
+    
+    task = Task(
+        title="Test Task",
+        description="Test Description",
+        assignee=member_user.id,
+        due_date=due_date,
+        status=TaskStatusEnum.DONE,
+        team_id=test_team.id
+    )
+    
+    db_session.add(task)
+    await db_session.commit()
+    await db_session.refresh(task)
+    
+    # Создаём оценку для задачи
+    evaluation = TaskRate(
+        task_id=task.id,
+        rate=RateEnum.BAD,
+        rater=manager_user.id
+    )
+    db_session.add(evaluation)
+    await db_session.commit()
+    await db_session.refresh(task)
+    
+    return task
+
+@pytest_asyncio.fixture
 async def test_processing_task(db_session: AsyncSession, test_team, manager_user, member_user):
     """Создаём запущенную в работу тестовую задачу"""
     due_date = datetime.now(timezone.utc) + timedelta(days=7)
@@ -332,7 +392,7 @@ class TestUpdateTask:
         assert data["description"] == "Updated description"
     
     @pytest.mark.asyncio
-    async def test_update_task_status(self, client: AsyncClient, manager_token, test_team, test_task):
+    async def test_update_task_status_by_manager(self, client: AsyncClient, manager_token, test_team, test_task):
         """Обновление статуса задачи"""
         response = await client.patch(
             f"/api/v1/teams/{test_team.id}/tasks/{test_task.id}",
@@ -345,6 +405,63 @@ class TestUpdateTask:
         assert response.status_code == 200
         data = response.json()
         assert data["status"] == TaskStatusEnum.IN_PROGRESS.value
+
+    @pytest.mark.asyncio
+    async def test_update_open_task_status_wrong_by_manager(self, client: AsyncClient, manager_token, test_team, test_task):
+        """Обновление статуса задачи"""
+        response = await client.patch(
+            f"/api/v1/teams/{test_team.id}/tasks/{test_task.id}",
+            json={
+                "status": TaskStatusEnum.DONE.value  # DONE
+            },
+            headers={"Authorization": f"Bearer {manager_token}"}
+        )
+        
+        assert response.status_code == 422
+        data = response.json()
+        assert "can not change status" in data["error"]["message"]
+
+    @pytest.mark.asyncio
+    async def test_update_in_progress_task_status_wrong_by_manager(self, client: AsyncClient, manager_token, test_team, test_task_in_progress):
+        """Обновление статуса задачи"""
+        response = await client.patch(
+            f"/api/v1/teams/{test_team.id}/tasks/{test_task_in_progress.id}",
+            json={
+                "status": TaskStatusEnum.OPEN.value  # DONE
+            },
+            headers={"Authorization": f"Bearer {manager_token}"}
+        )
+        
+        assert response.status_code == 422
+        data = response.json()
+        assert "can not change status" in data["error"]["message"]
+
+    @pytest.mark.asyncio
+    async def test_update_done_task_status_wrong_by_manager(self, client: AsyncClient, manager_token, test_team, test_task_done):
+        """Обновление статуса задачи"""
+        response = await client.patch(
+            f"/api/v1/teams/{test_team.id}/tasks/{test_task_done.id}",
+            json={
+                "status": TaskStatusEnum.IN_PROGRESS.value  # DONE
+            },
+            headers={"Authorization": f"Bearer {manager_token}"}
+        )
+        
+        assert response.status_code == 422
+        data = response.json()
+        assert "can not change status" in data["error"]["message"]
+        
+        response = await client.patch(
+            f"/api/v1/teams/{test_team.id}/tasks/{test_task_done.id}",
+            json={
+                "status": TaskStatusEnum.OPEN.value  # DONE
+            },
+            headers={"Authorization": f"Bearer {manager_token}"}
+        )
+        
+        assert response.status_code == 422
+        data = response.json()
+        assert "can not change status" in data["error"]["message"]
     
     @pytest.mark.asyncio
     async def test_update_task_as_member_forbidden(self, client: AsyncClient, member_token, test_team, test_task):

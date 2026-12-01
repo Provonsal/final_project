@@ -228,7 +228,7 @@ async def update_tasks(
 @router.patch("/{task_id}/start")
 async def start_task(
     team: TeamDep,
-    user: MemberDep,
+    user: MemberOrManagerDep,
     task: TaskDep,
     task_service_dep: TaskServiceDep,
     comment_service: CommentServiceDep,
@@ -264,7 +264,7 @@ async def start_task(
 @router.patch("/{task_id}/end")
 async def end_task(
     team: TeamDep,
-    user: MemberDep,
+    user: MemberOrManagerDep,
     task: TaskDep,
     task_service_dep: TaskServiceDep,
     comment_service: CommentServiceDep,
