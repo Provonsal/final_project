@@ -47,6 +47,8 @@ async def create_task(
 
     await task.awaitable_attrs.rate
 
+    # По умолчания оценка не создается при создании задачи, 
+    # но в случае если она есть, мы формируем схему для ответа
     if task.rate is not None:
 
         evaluation_schema = ResponseEvaluationSchema(
